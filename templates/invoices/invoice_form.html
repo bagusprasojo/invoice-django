@@ -1,0 +1,325 @@
+{% extends "base.html" %}
+{% block page_title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="glass rounded-3xl p-6">
+  <form method="post" class="space-y-6">
+    {% csrf_token %}
+    <div class="grid gap-4 md:grid-cols-2">
+      <div>
+        <label class="text-sm text-slate-600">Pelanggan</label>
+        {{ form.customer }}
+      </div>
+      <div>
+        <label class="text-sm text-slate-600">Status</label>
+        {{ form.status }}
+      </div>
+      <div>
+        <label class="text-sm text-slate-600">Tanggal</label>
+        {{ form.issue_date }}
+      </div>
+      <div>
+        <label class="text-sm text-slate-600">Jatuh Tempo</label>
+        {{ form.due_date }}
+      </div>
+      <div>
+        <label class="text-sm text-slate-600">Pajak (%)</label>
+        {{ form.tax_percent }}
+      </div>
+    </div>
+    <div>
+      <label class="text-sm text-slate-600">Catatan</label>
+      {{ form.notes }}
+    </div>
+
+    <div class="border-t border-slate-200 pt-6 space-y-4">
+      <h3 class="text-lg font-semibold">Tambah Item</h3>
+      <div class="grid gap-3 md:grid-cols-5">
+        <div class="md:col-span-2">
+          <label class="text-xs text-slate-500">Produk</label>
+          <select id="item-product">
+            <option value="">Pilih produk</option>
+            {% for product in products %}
+              <option value="{{ product.id }}">{{ product.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="md:col-span-2">
+          <label class="text-xs text-slate-500">Deskripsi</label>
+          <input id="item-description" type="text">
+        </div>
+        <div>
+          <label class="text-xs text-slate-500">Qty</label>
+          <input id="item-quantity" type="number" step="0.01" value="1">
+        </div>
+        <div>
+          <label class="text-xs text-slate-500">Harga</label>
+          <input id="item-unit-price" type="number" step="0.01">
+        </div>
+        <div>
+          <label class="text-xs text-slate-500">Diskon (%)</label>
+          <input id="item-discount" type="number" step="0.01" value="0">
+        </div>
+        <div class="flex items-end">
+          <button type="button" id="add-item" class="w-full rounded-2xl bg-[color:var(--accent)] px-4 py-3 text-white text-sm">Tambah</button>
+        </div>
+        <div class="md:col-span-5">
+          <p id="item-error" class="text-xs text-rose-600 hidden">Qty dan harga harus lebih dari 0.</p>
+        </div>
+      </div>
+      <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 overflow-x-auto hidden md:block">
+        <table class="min-w-full text-sm">
+          <thead>
+            <tr class="text-left text-slate-500">
+              <th class="pb-2">Produk</th>
+              <th class="pb-2">Qty</th>
+              <th class="pb-2">Harga</th>
+              <th class="pb-2">Diskon</th>
+              <th class="pb-2">Sub Total</th>
+              <th class="pb-2"></th>
+            </tr>
+          </thead>
+          <tbody id="items-table"></tbody>
+        </table>
+        <p id="items-empty-table" class="text-slate-500 text-sm">Belum ada item.</p>
+      </div>
+      <div class="md:hidden space-y-3" id="items-cards"></div>
+      <p id="items-empty-cards" class="text-slate-500 text-sm md:hidden">Belum ada item.</p>
+      <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-sm space-y-2">
+        <div class="flex items-center justify-between">
+          <span>Sub Total (Rp)</span>
+          <span class="font-semibold" id="summary-subtotal">0,00</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span>Diskon (Rp)</span>
+          <span class="font-semibold text-rose-600" id="summary-discount">0,00</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span>Pajak (Rp)</span>
+          <span class="font-semibold" id="summary-tax">0,00</span>
+        </div>
+        <div class="flex items-center justify-between text-base">
+          <span>Total (Rp)</span>
+          <span class="font-semibold" id="summary-total">0,00</span>
+        </div>
+      </div>
+      {{ formset.management_form }}
+      <div id="hidden-forms" class="hidden">
+        {% for item_form in formset %}
+          <div data-form-index="{{ forloop.counter0 }}">
+            {{ item_form.id }}
+            {{ item_form.product }}
+            {{ item_form.description }}
+            {{ item_form.quantity }}
+            {{ item_form.unit_price }}
+            {{ item_form.discount_percent }}
+            {{ item_form.DELETE }}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="flex justify-end">
+      <button class="rounded-2xl bg-[color:var(--accent)] px-6 py-3 font-semibold text-white">Simpan</button>
+    </div>
+  </form>
+</div>
+<template id="empty-form-template">
+  <div data-form-index="__prefix__">
+    {{ formset.empty_form.id }}
+    {{ formset.empty_form.product }}
+    {{ formset.empty_form.description }}
+    {{ formset.empty_form.quantity }}
+    {{ formset.empty_form.unit_price }}
+    {{ formset.empty_form.discount_percent }}
+    {{ formset.empty_form.DELETE }}
+  </div>
+</template>
+
+<script>
+  document.querySelectorAll('input, textarea, select').forEach((el) => {
+    el.classList.add('mt-1','w-full','rounded-2xl','border','border-slate-200','px-4','py-3');
+  });
+
+  const productPrices = {{ product_prices_json|safe }};
+  const productSelect = document.querySelector('#item-product');
+  const addButton = document.querySelector('#add-item');
+  const itemsTable = document.querySelector('#items-table');
+  const itemsCards = document.querySelector('#items-cards');
+  const itemsEmptyTable = document.querySelector('#items-empty-table');
+  const itemsEmptyCards = document.querySelector('#items-empty-cards');
+  const summarySubtotal = document.querySelector('#summary-subtotal');
+  const summaryDiscount = document.querySelector('#summary-discount');
+  const summaryTax = document.querySelector('#summary-tax');
+  const summaryTotal = document.querySelector('#summary-total');
+  const errorMessage = document.querySelector('#item-error');
+  const hiddenForms = document.querySelector('#hidden-forms');
+  const descriptionInput = document.querySelector('#item-description');
+  const qtyInput = document.querySelector('#item-quantity');
+  const priceInput = document.querySelector('#item-unit-price');
+  const discountInput = document.querySelector('#item-discount');
+
+  function currency(number) {
+    return Number(number || 0).toLocaleString('id-ID', { minimumFractionDigits: 2 });
+  }
+
+  function updateEmptyState() {
+    itemsEmptyTable.classList.toggle('hidden', itemsTable.children.length > 0);
+    itemsEmptyCards.classList.toggle('hidden', itemsCards.children.length > 0);
+  }
+
+  function updateTotal() {
+    let subtotal = 0;
+    let discount = 0;
+    itemsTable.querySelectorAll('tr').forEach((row) => {
+      subtotal += parseFloat(row.dataset.baseTotal || 0);
+      discount += parseFloat(row.dataset.discountValue || 0);
+    });
+    const taxPercent = parseFloat(document.querySelector('#id_tax_percent')?.value || 0);
+    const taxable = subtotal - discount;
+    const tax = (taxable * taxPercent) / 100;
+    const total = taxable + tax;
+    summarySubtotal.textContent = currency(subtotal);
+    summaryDiscount.textContent = currency(discount);
+    summaryTax.textContent = currency(tax);
+    summaryTotal.textContent = currency(total);
+  }
+
+  function addRow(index, values, label) {
+    const baseTotal = (values.quantity || 0) * (values.unit_price || 0);
+    const discountValue = (baseTotal * (values.discount_percent || 0)) / 100;
+    const subtotal = baseTotal - discountValue;
+    const row = document.createElement('tr');
+    row.dataset.index = index;
+    row.dataset.subtotal = subtotal;
+    row.dataset.baseTotal = baseTotal;
+    row.dataset.discountValue = discountValue;
+    row.innerHTML = `
+      <td class="py-2">${label || '-' }<div class="text-xs text-slate-400">${values.description || ''}</div></td>
+      <td class="py-2">${values.quantity}</td>
+      <td class="py-2">Rp ${currency(values.unit_price)}</td>
+      <td class="py-2">${values.discount_percent || 0}%</td>
+      <td class="py-2">Rp ${currency(subtotal)}</td>
+      <td class="py-2 text-right">
+        <button type="button" class="text-rose-600 text-xs" data-delete>Hapus</button>
+      </td>
+    `;
+    const card = document.createElement('div');
+    card.dataset.index = index;
+    card.dataset.subtotal = subtotal;
+    card.dataset.baseTotal = baseTotal;
+    card.dataset.discountValue = discountValue;
+    card.className = 'rounded-2xl border border-slate-200 bg-white/80 p-4';
+    card.innerHTML = `
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="font-semibold">${label || '-'}</p>
+          <p class="text-xs text-slate-400">${values.description || ''}</p>
+        </div>
+        <button type="button" class="text-rose-600 text-xs" data-delete>Hapus</button>
+      </div>
+      <div class="mt-3 flex items-center justify-between text-sm">
+        <span>${values.quantity} x Rp ${currency(values.unit_price)} · ${values.discount_percent || 0}%</span>
+        <span class="font-semibold">Rp ${currency(subtotal)}</span>
+      </div>
+    `;
+    row.querySelector('[data-delete]').addEventListener('click', () => {
+      const deleteInput = hiddenForms.querySelector(`input[name$="-${index}-DELETE"]`);
+      if (deleteInput) {
+        deleteInput.checked = true;
+      }
+      row.remove();
+      card.remove();
+      updateEmptyState();
+      updateTotal();
+    });
+    card.querySelector('[data-delete]').addEventListener('click', () => {
+      row.querySelector('[data-delete]').click();
+    });
+    itemsTable.appendChild(row);
+    itemsCards.appendChild(card);
+    updateEmptyState();
+    updateTotal();
+  }
+
+  function addHiddenForm(values) {
+    const totalForms = document.querySelector('input[name$="-TOTAL_FORMS"]');
+    const index = parseInt(totalForms.value, 10);
+    const template = document.querySelector('#empty-form-template').innerHTML.replace(/__prefix__/g, index);
+    hiddenForms.insertAdjacentHTML('beforeend', template);
+    totalForms.value = index + 1;
+    hiddenForms.querySelector(`select[name$="-${index}-product"]`).value = values.product || '';
+    hiddenForms.querySelector(`input[name$="-${index}-description"]`).value = values.description || '';
+    hiddenForms.querySelector(`input[name$="-${index}-quantity"]`).value = values.quantity || 1;
+    hiddenForms.querySelector(`input[name$="-${index}-unit_price"]`).value = values.unit_price || 0;
+    hiddenForms.querySelector(`input[name$="-${index}-discount_percent"]`).value = values.discount_percent || 0;
+    return index;
+  }
+
+  if (productSelect) {
+    productSelect.addEventListener('change', () => {
+      const price = productPrices[productSelect.value];
+      if (price !== undefined) {
+        priceInput.value = price;
+      }
+    });
+  }
+
+  addButton.addEventListener('click', () => {
+    const values = {
+      product: productSelect.value,
+      description: descriptionInput.value.trim(),
+      quantity: parseFloat(qtyInput.value || 1),
+      unit_price: parseFloat(priceInput.value || 0),
+      discount_percent: parseFloat(discountInput.value || 0),
+    };
+    errorMessage.classList.add('hidden');
+    if (!values.product && !values.description) {
+      return;
+    }
+    if (values.quantity <= 0 || values.unit_price <= 0) {
+      errorMessage.classList.remove('hidden');
+      return;
+    }
+    const label = productSelect.options[productSelect.selectedIndex]?.text || values.description;
+    const index = addHiddenForm(values);
+    addRow(index, values, label);
+    descriptionInput.value = '';
+    qtyInput.value = '1';
+    priceInput.value = '';
+    discountInput.value = '0';
+    productSelect.value = '';
+  });
+
+  document.querySelectorAll('#hidden-forms [data-form-index]').forEach((wrapper) => {
+    const index = wrapper.dataset.formIndex;
+    const productField = wrapper.querySelector(`select[name$="-${index}-product"]`);
+    const descField = wrapper.querySelector(`input[name$="-${index}-description"]`);
+    const qtyField = wrapper.querySelector(`input[name$="-${index}-quantity"]`);
+    const priceField = wrapper.querySelector(`input[name$="-${index}-unit_price"]`);
+    const discountField = wrapper.querySelector(`input[name$="-${index}-discount_percent"]`);
+    const deleteField = wrapper.querySelector(`input[name$="-${index}-DELETE"]`);
+    if (deleteField && deleteField.checked) {
+      return;
+    }
+    const hasData = (productField && productField.value) || (descField && descField.value);
+    if (!hasData) {
+      return;
+    }
+    const label = productField?.options[productField.selectedIndex]?.text || descField.value;
+    addRow(index, {
+      product: productField?.value,
+      description: descField?.value,
+      quantity: parseFloat(qtyField?.value || 1),
+      unit_price: parseFloat(priceField?.value || 0),
+      discount_percent: parseFloat(discountField?.value || 0),
+    }, label);
+  });
+
+  const taxInput = document.querySelector('#id_tax_percent');
+  if (taxInput) {
+    taxInput.addEventListener('input', updateTotal);
+  }
+
+  updateEmptyState();
+  updateTotal();
+</script>
+{% endblock %}

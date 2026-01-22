@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block page_title %}Produk{% endblock %}
+{% block content %}
+<div class="glass rounded-3xl p-6">
+  <div class="flex items-center justify-between mb-4">
+    <h2 class="text-lg font-semibold">Daftar Produk</h2>
+    <a href="{% url 'product_create' %}" class="rounded-full bg-[color:var(--accent)] px-4 py-2 text-white text-sm">Tambah</a>
+  </div>
+  <div class="space-y-3">
+    {% for product in products %}
+      <div class="rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 flex items-center justify-between">
+        <div>
+          <p class="font-semibold">{{ product.name }}</p>
+          <p class="text-xs text-slate-500">{{ product.unit|default:"-" }} · Rp {{ product.price|floatformat:2 }}</p>
+        </div>
+        <a href="{% url 'product_update' product.pk %}" class="text-sm text-[color:var(--sea)]">Edit</a>
+      </div>
+    {% empty %}
+      <p class="text-slate-500">Belum ada produk.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block page_title %}Detail Invoice{% endblock %}
+{% block content %}
+<div class="glass rounded-3xl p-6 space-y-4">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <p class="text-xs text-slate-500">Nomor Invoice</p>
+      <h2 class="text-xl font-semibold">{{ invoice.number }}</h2>
+      <p class="text-sm text-slate-500">{{ invoice.customer.name }} · {{ invoice.issue_date|date:"d M Y" }}</p>
+    </div>
+    <div class="flex gap-2">
+      <a href="{% url 'invoice_update' invoice.pk %}" class="rounded-full border border-slate-300 px-4 py-2 text-sm">Edit</a>
+      <a href="{% url 'invoice_pdf' invoice.pk %}?paper=58" class="rounded-full bg-[color:var(--accent)] px-4 py-2 text-white text-sm">PDF 58mm</a>
+      <a href="{% url 'invoice_pdf' invoice.pk %}?paper=80" class="rounded-full bg-[color:var(--ink)] px-4 py-2 text-white text-sm">PDF 80mm</a>
+    </div>
+  </div>
+
+  <div class="rounded-2xl border border-slate-200 bg-white/80 p-4">
+    <div class="grid gap-3 md:grid-cols-3 text-sm text-slate-600">
+      <div>Status: <span class="font-semibold text-slate-800">{{ invoice.get_status_display }}</span></div>
+      <div>Jatuh Tempo: <span class="font-semibold text-slate-800">{{ invoice.due_date|date:"d M Y"|default:"-" }}</span></div>
+      <div>Pajak: <span class="font-semibold text-slate-800">{{ invoice.tax_percent }}%</span></div>
+    </div>
+  </div>
+
+  <div class="space-y-3">
+    {% for item in invoice.items.all %}
+      <div class="rounded-2xl border border-slate-200 bg-white/80 px-4 py-3">
+        <p class="font-semibold">{{ item.description|default:item.product.name }}</p>
+        <p class="text-xs text-slate-500">{{ item.quantity }} x Rp {{ item.unit_price|floatformat:2 }} · Diskon {{ item.discount_percent }}% = Rp {{ item.line_total|floatformat:2 }}</p>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-sm">
+    <div class="flex justify-between"><span>Subtotal</span><span>Rp {{ invoice.subtotal|floatformat:2 }}</span></div>
+    <div class="flex justify-between"><span>Pajak</span><span>Rp {{ invoice.tax_amount|floatformat:2 }}</span></div>
+    <div class="flex justify-between font-semibold text-base"><span>Total</span><span>Rp {{ invoice.total|floatformat:2 }}</span></div>
+  </div>
+
+  {% if invoice.notes %}
+    <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-sm">
+      <p class="text-slate-500">Catatan</p>
+      <p>{{ invoice.notes }}</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

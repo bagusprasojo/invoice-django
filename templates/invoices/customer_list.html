@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block page_title %}Pelanggan{% endblock %}
+{% block content %}
+<div class="glass rounded-3xl p-6">
+  <div class="flex items-center justify-between mb-4">
+    <h2 class="text-lg font-semibold">Daftar Pelanggan</h2>
+    <a href="{% url 'customer_create' %}" class="rounded-full bg-[color:var(--accent)] px-4 py-2 text-white text-sm">Tambah</a>
+  </div>
+  <div class="space-y-3">
+    {% for customer in customers %}
+      <div class="rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 flex items-center justify-between">
+        <div>
+          <p class="font-semibold">{{ customer.name }}</p>
+          <p class="text-xs text-slate-500">{{ customer.phone|default:"-" }} · {{ customer.email|default:"-" }}</p>
+        </div>
+        <a href="{% url 'customer_update' customer.pk %}" class="text-sm text-[color:var(--sea)]">Edit</a>
+      </div>
+    {% empty %}
+      <p class="text-slate-500">Belum ada pelanggan.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
